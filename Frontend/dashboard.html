@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Admin Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+font-family:'Segoe UI',Arial;
+background:#f5f5f5;
+margin:0;
+padding:20px;
+text-align:center;
+}
+
+h1{
+color:#333;
+margin-bottom:20px;
+}
+
+.logout{
+position:absolute;
+top:20px;
+right:20px;
+background:#dc3545;
+color:white;
+border:none;
+padding:8px 16px;
+border-radius:5px;
+cursor:pointer;
+}
+
+.analytics{
+display:flex;
+justify-content:center;
+gap:20px;
+margin:30px auto;
+max-width:1000px;
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:10px;
+flex:1;
+box-shadow:0 4px 10px rgba(0,0,0,0.1);
+border-top:5px solid #007bff;
+}
+
+.card p{
+font-size:28px;
+font-weight:bold;
+}
+
+#incidentChart{
+max-width:700px;
+margin:30px auto;
+}
+
+#map{
+height:400px;
+width:95%;
+margin:auto;
+border-radius:10px;
+box-shadow:0 4px 10px rgba(0,0,0,0.1);
+margin-bottom:30px;
+}
+
+table{
+width:95%;
+margin:auto;
+border-collapse:collapse;
+background:white;
+box-shadow:0 4px 10px rgba(0,0,0,0.05);
+}
+
+th,td{
+border:1px solid #eee;
+padding:12px;
+text-align:center;
+}
+
+th{
+background:#f8f9fa;
+}
+
+button{
+padding:7px 15px;
+border:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+.btn-resolve{
+background:#28a745;
+color:white;
+}
+
+.btn-delete{
+background:#dc3545;
+color:white;
+margin-left:5px;
+}
+
+.btn-disabled{
+background:#ccc;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<button class="logout" onclick="logout()">Logout</button>
+
+<h1>🚨 Incident Control Center</h1>
+
+<div class="analytics">
+
+<div class="card">
+<h3>Total</h3>
+<p id="total">0</p>
+</div>
+
+<div class="card">
+<h3>Pending</h3>
+<p id="pending">0</p>
+</div>
+
+<div class="card">
+<h3>Resolved</h3>
+<p id="resolved">0</p>
+</div>
+
+<div class="card">
+<h3>High Severity</h3>
+<p id="high" style="color:red;">0</p>
+</div>
+
+</div>
+
+<h2>Incident Analytics</h2>
+<canvas id="incidentChart"></canvas>
+
+<h2>Disaster Map</h2>
+<div id="map"></div>
+
+<h2>Reported Incidents</h2>
+
+<table id="incidentTable">
+
+<thead>
+<tr>
+<th>Name</th>
+<th>Phone</th>
+<th>Type</th>
+<th>Location</th>
+<th>Severity</th>
+<th>Status</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody></tbody>
+
+</table>
+
+<script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBnpw24L7_lpfySb7yXIkNbc6838Sl3Jz8"></script>
+
+<script>
+
+let map;
+let chart;
+let markers=[];
+
+function initMap(){
+
+map=new google.maps.Map(document.getElementById("map"),{
+center:{lat:20.5937,lng:78.9629},
+zoom:5
+});
+
+}
+
+function clearMarkers(){
+
+markers.forEach(m=>m.setMap(null));
+markers=[];
+
+}
+
+function loadIncidents(){
+
+fetch("http://localhost:5000/api/incidents/all")
+
+.then(res=>res.json())
+
+.then(data=>{
+
+clearMarkers();
+
+const tbody=document.querySelector("#incidentTable tbody");
+tbody.innerHTML="";
+
+let resolvedCount=0;
+let highCount=0;
+
+data.forEach(r=>{
+
+if(r.location && r.location.includes("maps?q=")){
+
+const coords=r.location.split("q=")[1].split(",");
+
+const lat=parseFloat(coords[0]);
+const lng=parseFloat(coords[1]);
+
+const marker=new google.maps.Marker({
+position:{lat:lat,lng:lng},
+map:map,
+title:r.type
+});
+
+markers.push(marker);
+
+}
+
+const row=tbody.insertRow();
+
+row.insertCell(0).innerText=r.name;
+row.insertCell(1).innerText=r.phone;
+row.insertCell(2).innerText=r.type;
+
+/* LOCATION */
+
+if(r.location && r.location.includes("maps?q=")){
+
+const coords = r.location.split("q=")[1];
+
+row.insertCell(3).innerHTML =
+`<a href="${r.location}" target="_blank">${coords}</a>`;
+
+}else{
+
+row.insertCell(3).innerText = r.location || "Unknown";
+
+}
+
+let sevColor="green";
+
+if(r.severity==="Medium") sevColor="orange";
+
+if(r.severity==="High"){
+sevColor="red";
+highCount++;
+}
+
+row.insertCell(4).innerHTML=
+`<span style="color:${sevColor};font-weight:bold;">
+${r.severity.toUpperCase()}
+</span>`;
+
+if(r.status==="Resolved"){
+
+resolvedCount++;
+
+row.insertCell(5).innerHTML=
+"<span style='color:green;font-weight:bold'>Resolved</span>";
+
+}else{
+
+row.insertCell(5).innerHTML=
+"<span style='color:red;font-weight:bold'>Pending</span>";
+
+}
+
+const action=row.insertCell(6);
+
+if(r.status!=="Resolved"){
+
+action.innerHTML=`
+
+<button class="btn-resolve"
+onclick="resolveIncident('${r._id}')">
+Resolve
+</button>
+
+<button class="btn-delete"
+onclick="deleteIncident('${r._id}')">
+Delete
+</button>
+
+`;
+
+}else{
+
+action.innerHTML=`
+
+<button class="btn-disabled" disabled>
+Done
+</button>
+
+<button class="btn-delete"
+onclick="deleteIncident('${r._id}')">
+Delete
+</button>
+
+`;
+
+}
+
+});
+
+document.getElementById("total").innerText=data.length;
+document.getElementById("resolved").innerText=resolvedCount;
+document.getElementById("pending").innerText=data.length-resolvedCount;
+document.getElementById("high").innerText=highCount;
+
+const ctx=document.getElementById("incidentChart");
+
+const chartData=[
+data.length,
+data.length-resolvedCount,
+resolvedCount,
+highCount
+];
+
+if(chart) chart.destroy();
+
+chart=new Chart(ctx,{
+
+type:'bar',
+
+data:{
+labels:['Total','Pending','Resolved','High Severity'],
+datasets:[{
+data:chartData,
+backgroundColor:[
+'#007bff',
+'#ffc107',
+'#28a745',
+'#dc3545'
+]
+}]
+},
+
+options:{
+plugins:{legend:{display:false}},
+scales:{y:{beginAtZero:true}}
+}
+
+});
+
+});
+
+}
+
+function resolveIncident(id){
+
+if(!confirm("Mark as resolved?")) return;
+
+fetch(`http://localhost:5000/api/incidents/resolve/${id}`,{
+method:"PUT"
+})
+.then(()=>loadIncidents());
+
+}
+
+function deleteIncident(id){
+
+if(!confirm("Delete this incident?")) return;
+
+fetch(`http://localhost:5000/api/incidents/delete/${id}`,{
+method:"DELETE"
+})
+.then(()=>loadIncidents());
+
+}
+
+function logout(){
+
+localStorage.removeItem("admin");
+window.location.href="admin.html";
+
+}
+
+initMap();
+loadIncidents();
+
+setInterval(loadIncidents,5000);
+
+</script>
+
+</body>
+</html>

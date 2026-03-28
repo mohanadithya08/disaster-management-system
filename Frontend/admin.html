@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Admin Login</title>
+
+<style>
+
+body{
+background-image:url('https://media.springernature.com/full/springer-static/image/art%3A10.1038%2Fs41598-025-13465-7/MediaObjects/41598_2025_13465_Fig1_HTML.png?as=webp');
+background-size:cover;
+background-position:center;
+background-repeat:no-repeat;
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+font-family:Arial;
+}
+
+/* Login Box */
+.login-box{
+background:rgba(0,0,0,0.6);
+padding:40px;
+border-radius:10px;
+text-align:center;
+color:white;
+}
+
+input{
+padding:10px;
+width:200px;
+margin:10px;
+border:none;
+border-radius:5px;
+}
+
+button{
+padding:10px 20px;
+background:#ff4d4d;
+color:white;
+border:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+button:hover{
+background:#cc0000;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+
+<h1>Admin Login</h1>
+
+<input id="username" placeholder="Username"><br>
+<input id="password" type="password" placeholder="Password"><br>
+
+<button onclick="login()">Login</button>
+
+</div>
+
+<script>
+
+async function login(){
+
+const username=document.getElementById("username").value;
+const password=document.getElementById("password").value;
+
+const res=await fetch("/api/admin/login",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({username,password})
+});
+
+const data=await res.json();
+
+if(data.token){
+alert("Login successful");
+localStorage.setItem("token",data.token);
+window.location.href="dashboard.html";
+}
+else{
+alert("Invalid login");
+}
+
+}
+
+</script>
+
+</body>
+</html>

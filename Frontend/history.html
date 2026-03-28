@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Incident History</title>
+
+<style>
+
+body{
+background:black;
+color:white;
+text-align:center;
+font-family:Arial;
+}
+
+table{
+margin:auto;
+margin-top:30px;
+border-collapse:collapse;
+width:90%;
+}
+
+th,td{
+border:1px solid white;
+padding:10px;
+}
+
+button{
+background:red;
+color:white;
+border:none;
+padding:6px 10px;
+cursor:pointer;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Incident History 📜</h1>
+
+<table id="historyTable">
+
+<tr>
+<th>Name</th>
+<th>Phone</th>
+<th>Type</th>
+<th>Location</th>
+<th>Severity</th>
+<th>Status</th>
+<th>Action</th>
+</tr>
+
+</table>
+
+<script>
+
+async function loadHistory(){
+
+const res = await fetch("/api/incidents/all");
+const data = await res.json();
+
+const table = document.getElementById("historyTable");
+
+data.forEach(r=>{
+
+const row = table.insertRow();
+
+row.insertCell(0).innerText = r.name;
+row.insertCell(1).innerText = r.phone;
+row.insertCell(2).innerText = r.type;
+row.insertCell(3).innerText = r.location;
+row.insertCell(4).innerText = r.severity;
+
+const statusCell = row.insertCell(5);
+statusCell.innerText = r.status || "Pending";
+
+const actionCell = row.insertCell(6);
+
+if(!r.status || r.status === "Pending"){
+
+actionCell.innerHTML = `<button onclick="resolveIncident('${r._id}')">Resolve</button>`;
+
+}else{
+
+actionCell.innerText = "Resolved";
+
+}
+
+});
+
+}
+
+
+async function resolveIncident(id){
+
+await fetch("/api/incidents/resolve/"+id,{
+method:"PUT"
+});
+
+alert("Incident resolved");
+
+location.reload();
+
+}
+
+
+loadHistory();
+
+</script>
+
+</body>
+</html>
